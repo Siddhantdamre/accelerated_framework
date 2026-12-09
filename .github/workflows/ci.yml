@@ -1,0 +1,30 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  explain-js:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - name: Weights export is reproducible
+        run: node docs/export-weights.mjs && git diff --exit-code docs/model
+      - name: Benchmark reproduces results.json
+        run: node docs/bench.mjs > /dev/null && git diff --exit-code docs/results.json
+  explain-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install "tensorflow-cpu>=2.16,<2.19" pillow pytest fastapi python-multipart matplotlib
+      - run: python -m py_compile api.py explain.py main.py base_model.py loader.py shap_explain.py grad_cam.py
+      - run: pytest -q tests
