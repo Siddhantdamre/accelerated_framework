@@ -1,0 +1,14 @@
+{
+  "name": "accelerated-framework",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Exact, tested explanations for the repo's trained MNIST MLP, dependency-free",
+  "scripts": {
+    "test": "node --test docs/mlp.test.mjs",
+    "bench": "node docs/bench.mjs",
+    "export": "node docs/export-weights.mjs",
+    "demo": "node docs/serve.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

@@ -1,0 +1,42 @@
+{
+  "source": "mnist_model.h5",
+  "source_sha256": "42fcf845c97137a5b95b9893b5432533cdd64e3b01fa1e8540dd3527a79b8a2b",
+  "architecture": "Flatten(28x28) -> Dense(128, relu) -> Dense(10, softmax)",
+  "adam_iterations": 9375,
+  "tensors": [
+    {
+      "name": "W1",
+      "shape": [
+        784,
+        128
+      ],
+      "offset": 0,
+      "length": 100352
+    },
+    {
+      "name": "b1",
+      "shape": [
+        128
+      ],
+      "offset": 100352,
+      "length": 128
+    },
+    {
+      "name": "W2",
+      "shape": [
+        128,
+        10
+      ],
+      "offset": 100480,
+      "length": 1280
+    },
+    {
+      "name": "b2",
+      "shape": [
+        10
+      ],
+      "offset": 101760,
+      "length": 10
+    }
+  ]
+}

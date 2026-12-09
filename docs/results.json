@@ -1,0 +1,43 @@
+{
+  "generated_by": "node docs/bench.mjs",
+  "model": {
+    "source_sha256": "42fcf845c97137a5b95b9893b5432533cdd64e3b01fa1e8540dd3527a79b8a2b",
+    "architecture": "Flatten(28x28) -> Dense(128, relu) -> Dense(10, softmax)",
+    "adam_iterations": 9375
+  },
+  "probe_set": "90 procedural stroke digits (10 digits x 3 widths x 3 slants), docs/digits.mjs; not MNIST",
+  "preprocessing": {
+    "n": 90,
+    "mnist_normalized": 90,
+    "plain_resize": 36,
+    "plain_resize_inverted": 2
+  },
+  "completeness": {
+    "max_abs_error": 1.3322676295501878e-14,
+    "note": "sum_i x_i*grad_i + region bias == logit"
+  },
+  "integrated_gradients_completeness_gap": {
+    "mean": 0.02179694566145205,
+    "max": 0.09363601907655372,
+    "steps": 64
+  },
+  "sanity_randomization_spearman": {
+    "top": {
+      "grad_x_input_all_pixels": 0.9933080913670506,
+      "grad_x_input_ink_pixels": 0.4958748378985214,
+      "gradient_all_pixels": 0.19077243624914972
+    },
+    "all": {
+      "grad_x_input_all_pixels": 0.9927454813828922,
+      "grad_x_input_ink_pixels": 0.4470297143295007,
+      "gradient_all_pixels": -0.009968195199596791
+    }
+  },
+  "grad_x_input_vs_input_spearman": 0.9950583925330332,
+  "deletion_area": {
+    "gradXInput": -0.3372774029603435,
+    "integratedGradients": -0.3458607767650216,
+    "inkIntensity": 0.26262241860605784,
+    "random": 0.4391463936464845
+  }
+}
