@@ -2,10 +2,10 @@
 
 import numpy as np
 import tensorflow as tf
-from data.loader import load_data
-from models.base_model import build_model
-from explainability.grad_cam import compute_gradcam, display_gradcam
-from explainability.shap_explain import explain_with_shap
+# The modules sit in the repo root (there are no data/, models/ or explainability/
+# packages); load_data and build_model are defined below.
+from explain import explain_image
+from shap_explain import explain_with_shap
 from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import Dense, Flatten
 from tensorflow.keras.preprocessing.image import ImageDataGenerator
@@ -78,12 +78,10 @@ def main():
     model = build_model()
     model.fit(x_train, y_train, epochs=2, validation_data=(x_test, y_test))
 
-    # 2.3. Grad-CAM Explainability
-    print("\nGenerating Grad-CAM visualization...")
-    sample_image = np.expand_dims(x_test[0], axis=0)  # Take one test sample
-    sample_image = np.expand_dims(sample_image, axis=-1)  # Add channel dimension
-    heatmap = compute_gradcam(model, sample_image, last_conv_layer_name="flatten")  # Replace with the actual layer name
-    display_gradcam(x_test[0], heatmap)
+    # 2.3. Exact attribution (Grad-CAM is undefined for this Dense-only model)
+    print("\nExplaining one test digit...")
+    c, attribution, logit, region_bias = explain_image(model, x_test[0].astype("float32"))
+    print(f"class {c}: sum(attribution) + region bias = {attribution.sum() + region_bias:.6f}, logit = {logit:.6f}")
 
     # 2.4. SHAP Explainability
     print("\nGenerating SHAP explainability...")

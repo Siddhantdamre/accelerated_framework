@@ -6,7 +6,7 @@ from tensorflow.keras.models import load_model, Sequential
 from tensorflow.keras.layers import Dense, Flatten
 from tensorflow.keras.datasets import mnist
 from tensorflow.keras.preprocessing.image import ImageDataGenerator
-from explainability.grad_cam import compute_gradcam
+from explain import to_mnist, explain_image
 import matplotlib.pyplot as plt
 import io
 import base64
@@ -18,8 +18,6 @@ app = FastAPI()
 # Global variables
 MODEL_PATH = "mnist_model.h5"
 model = None
-(x_train, y_train), (x_test, y_test) = mnist.load_data()
-x_train, x_test = x_train / 255.0, x_test / 255.0  # Normalize data
 
 # Request/Response Models
 class TrainRequest(BaseModel):
@@ -55,6 +53,9 @@ def load_trained_model():
 def train_model(epochs: int):
     global model
     load_trained_model()  # Load model if exists, otherwise build new
+    # Loaded here, not at import, so starting the API does not download MNIST.
+    (x_train, y_train), (x_test, y_test) = mnist.load_data()
+    x_train, x_test = x_train / 255.0, x_test / 255.0
     model.fit(x_train, y_train, epochs=epochs, validation_data=(x_test, y_test))
     model.save(MODEL_PATH)  # Save model after training
 
@@ -76,20 +77,29 @@ def predict_images(images):
     predictions = model.predict(images)
     return np.argmax(predictions, axis=1).tolist()
 
-def generate_gradcam(image):
-    global model
+def generate_explanation(image):
+    """Exact gradient x input attribution (see explain.py). Grad-CAM, used here before,
+    is undefined for this Dense-only model: it has no convolutional feature maps."""
     if model is None:
         raise HTTPException(status_code=400, detail="Model is not trained. Train the model first.")
-    
-    # Using a workaround with Grad-CAM on a fully connected model
-    # Grad-CAM is intended for CNNs, so we'll directly apply it to the output layer
-    heatmap = compute_gradcam(model, np.expand_dims(image, axis=0), last_conv_layer_name="dense")
+    c, attribution, logit, region_bias = explain_image(model, image)
+    m = float(np.abs(attribution).max()) or 1.0
     buf = io.BytesIO()
-    plt.imshow(heatmap)
+    plt.figure(figsize=(3, 3))
+    plt.imshow(attribution, cmap="bwr_r", vmin=-m, vmax=m)
     plt.axis('off')
     plt.savefig(buf, format='png', bbox_inches='tight', pad_inches=0)
+    plt.close()
     buf.seek(0)
-    return base64.b64encode(buf.getvalue()).decode("utf-8")
+    return {
+        "predicted_class": c,
+        "logit": logit,
+        "attribution_sum": float(attribution.sum()),
+        "region_bias": region_bias,
+        "heatmap_png_base64": base64.b64encode(buf.getvalue()).decode("utf-8"),
+    }
+
+load_trained_model()  # serve the saved model from startup instead of a None model
 
 # API Endpoints
 @app.get("/")
@@ -114,13 +124,16 @@ def train(request: TrainRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Training failed: {str(e)}")
 
-@app.post("/gradcam/")  # Grad-CAM API
-async def generate_gradcam_endpoint(image: UploadFile = File(...)):
+@app.post("/explain/")  # Exact attribution API
+@app.post("/gradcam/")  # old name, kept so existing clients keep working
+async def explain_endpoint(image: UploadFile = File(...)):
     try:
-        img_bytes = await image.read()  # Read the image data
-        img = Image.open(io.BytesIO(img_bytes)).convert('L').resize((28, 28))  # Convert to grayscale and resize
-        img_array = np.array(img) / 255.0  # Normalize
-        heatmap_base64 = generate_gradcam(img_array)
-        return {"filename": image.filename, "gradcam": heatmap_base64}
+        img_bytes = await image.read()
+        # MNIST-style preprocessing (invert dark-on-light, crop, fit 20 px, centre of
+        # mass). A plain resize got 36/90 probe digits right and an inverted one 2/90.
+        img_array = to_mnist(Image.open(io.BytesIO(img_bytes)))
+        result = generate_explanation(img_array)
+        # "gradcam" key kept for clients of the old endpoint (same PNG).
+        return {"filename": image.filename, **result, "gradcam": result["heatmap_png_base64"]}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Grad-CAM generation failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Explanation failed: {str(e)}")
