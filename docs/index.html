@@ -3,66 +3,84 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Accelerated ML Inference Framework</title>
+  <title>Exact explanations for an MNIST MLP</title>
   <style>
-    :root { --accent: #6639ba; --ink: #1f2328; --muted: #59636e; --bg: #f6f8fa; --line: #d0d7de; }
+    :root { --ink:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#f6f8fa; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
-    header { padding: 56px 24px 40px; background: linear-gradient(135deg, #ffffff 0%, #eef4ff 100%); border-bottom: 1px solid var(--line); }
-    main { max-width: 1040px; margin: 0 auto; padding: 28px 20px 56px; }
-    .hero { max-width: 1040px; margin: 0 auto; }
-    .eyebrow { color: var(--accent); font-weight: 700; letter-spacing: 0; text-transform: uppercase; font-size: 13px; }
-    h1 { font-size: clamp(34px, 7vw, 72px); line-height: 0.95; margin: 10px 0 18px; letter-spacing: 0; }
-    .tagline { max-width: 760px; color: var(--muted); font-size: 20px; line-height: 1.5; }
-    .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
-    a.button { color: #fff; background: var(--accent); padding: 12px 16px; text-decoration: none; border-radius: 8px; font-weight: 700; }
-    a.secondary { color: var(--accent); background: #fff; border: 1px solid var(--line); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-    section, .widget { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 20px; }
-    section h2, .widget h2 { margin: 0 0 10px; font-size: 20px; }
-    section p, .widget p { color: var(--muted); line-height: 1.55; }
-    .widget { margin-top: 18px; }
-    .score-grid, .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
-    button, input, select { font: inherit; }
-    button { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 11px; cursor: pointer; }
-    input, select { width: 100%; margin: 8px 0 16px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); }
-    .cards div { border: 1px solid var(--line); border-radius: 8px; padding: 16px; background: #f6f8fa; font-weight: 700; }
-    .artifact { position: relative; height: 240px; border-radius: 8px; background: radial-gradient(circle at center, #fff, #eef4ff); border: 1px solid var(--line); overflow: hidden; }
-    .artifact span { position: absolute; width: 120px; height: 92px; border: 3px solid var(--accent); border-radius: 42% 58% 46% 54%; opacity: .82; }
-    .artifact span:nth-child(1) { left: 28%; top: 34%; transform: rotate(-12deg); }
-    .artifact span:nth-child(2) { left: 42%; top: 28%; transform: rotate(21deg); }
-    .artifact span:nth-child(3) { left: 36%; top: 48%; transform: rotate(6deg); }
-    pre { overflow: auto; background: #0d1117; color: #e6edf3; padding: 16px; border-radius: 8px; }
-    .terminal { background: #0d1117; color: #7ee787; }
-    .terminal p { color: #7ee787; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
-    footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
+    body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+    main { max-width: 1060px; margin: 0 auto; padding: 26px 18px 60px; }
+    h1 { font-size: clamp(26px, 4.2vw, 38px); line-height:1.1; margin: 6px 0 10px; }
+    .lede { color: var(--muted); max-width: 780px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:18px; margin-top:16px; overflow-x:auto; }
+    .card h2 { font-size:18px; margin:0 0 8px; }
+    .row { display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start; }
+    .col { display:flex; flex-direction:column; gap:8px; }
+    canvas { border:1px solid var(--line); border-radius:6px; image-rendering: pixelated; }
+    #pad { background:#000; touch-action:none; cursor:crosshair; }
+    .controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    select, button { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+    .bar { display:grid; grid-template-columns: 18px 1fr 52px; gap:6px; align-items:center; font-size:13px; font-variant-numeric: tabular-nums; }
+    .bar div { height:10px; background:#0969da; border-radius:3px; }
+    .note { font-size:13px; color:var(--muted); }
+    .cap { font-size:13px; color:var(--muted); max-width: 230px; }
+    code { background:#eff1f3; padding:1px 5px; border-radius:4px; font-size:13px; }
+    table { border-collapse: collapse; font-size:14px; }
+    th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); }
+    td.num { text-align:right; font-variant-numeric: tabular-nums; }
+    .warn { color:#cf222e; font-weight:600; }
   </style>
 </head>
 <body>
-  <header>
-    <div class="hero">
-      <div class="eyebrow">Live project surface</div>
-      <h1>Accelerated ML Inference Framework</h1>
-      <p class="tagline">FastAPI model serving with Grad-CAM, SHAP explainability, and inference endpoints.</p>
-      <div class="actions">
-        <a class="button" href="https://github.com/Siddhantdamre/accelerated_framework">View repository</a>
-        <a class="button secondary" href="https://github.com/Siddhantdamre">GitHub profile</a>
+<main>
+  <div class="note"><a href="https://github.com/Siddhantdamre/accelerated_framework">Siddhantdamre/accelerated_framework</a> · explainability</div>
+  <h1>Exact explanations for the repo's MNIST model</h1>
+  <p class="lede">This page runs the repository's trained network (<code>mnist_model.h5</code>, read in the browser with a
+  small HDF5 reader). The network is <code>Dense(128, relu) → Dense(10)</code>. It has no convolutional layer, so
+  Grad-CAM is undefined for it. But a ReLU network is linear inside each activation region, so gradient × input plus
+  that region's bias reproduces the logit <em>exactly</em>. Draw a digit and check the sum yourself.</p>
+
+  <div class="card">
+    <div class="row">
+      <div class="col">
+        <canvas id="pad" width="280" height="280" aria-label="Drawing pad"></canvas>
+        <div class="controls">
+          <button id="clear">Clear</button>
+          <select id="probe" aria-label="Load a probe digit"><option value="">Load a probe digit…</option></select>
+        </div>
+        <label class="note">Preprocessing
+          <select id="prep">
+            <option value="mnist">MNIST-style: crop, fit 20 px, centre of mass (correct)</option>
+            <option value="plain">Plain resize to 28×28, as the API's /gradcam does</option>
+            <option value="inverted">Plain resize of a dark-ink-on-white photo (inverted)</option>
+          </select>
+        </label>
+      </div>
+      <div class="col">
+        <canvas id="input" width="168" height="168" aria-label="Model input"></canvas>
+        <div class="cap">What the model sees (28×28)</div>
+        <div id="bars" style="width:230px"></div>
+      </div>
+      <div class="col">
+        <canvas id="evidence" width="168" height="168" aria-label="Evidence map"></canvas>
+        <div class="cap" id="evcap">Evidence for the prediction: gradient × input (red = for, blue = against)</div>
+        <canvas id="contrast" width="168" height="168" aria-label="Contrastive map"></canvas>
+        <div class="cap" id="cocap">Why not the runner-up?</div>
       </div>
     </div>
-  </header>
-  <main>
-    <div class="grid"><section><h2>Novelty</h2><p>Moves beyond prediction-only APIs by including explainability outputs for model interpretation.</p></section>
-<section><h2>Demo</h2><p>Preview request/response and explainability artifacts.</p></section>
-<section><h2>Next Upgrade</h2><p>Deploy the FastAPI app and link directly to `/docs`.</p></section></div>
-    
-        <div class="widget"><h2>Inference Preview</h2><pre>POST /predict
-{ "image": "sample.png" }
+    <p id="complete" class="note"></p>
+  </div>
 
-200 OK
-{ "class": "7", "confidence": 0.98, "explainability": "grad_cam.png" }</pre></div>
-    <footer>Generated demo surface on 2026-05-14. Replace this with the full deployed app as the project matures.</footer>
-  </main>
+  <div class="card">
+    <h2>Measured on 90 procedural stroke digits (<code>npm run bench</code>)</h2>
+    <div id="committed" class="note">Loading results.json…</div>
+  </div>
+
+  <div class="card note">
+    <b>Limits.</b> The probe digits are drawn by code (<code>docs/digits.mjs</code>), not taken from MNIST, so "90/90"
+    describes this probe set and not test accuracy. The sanity checks follow Adebayo et al. (2018) and the deletion
+    test follows Petsiuk et al. (2018). Both are evidence about explanation quality, not proof of it.
+  </div>
+</main>
+<script type="module" src="app.mjs"></script>
 </body>
 </html>
